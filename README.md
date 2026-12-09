@@ -22,4 +22,6 @@ Then visit `http://localhost:8000`.
 
 ## Deployment
 
-The site is published privately with ChatGPT Sites at [EcoTrack](https://ecotrack-pilot-2026.centrebek2004.chatgpt.site). The `.openai/hosting.json` file records its Sites project ID and static directory. GitHub is a separate copy of the source; pushing to GitHub does not automatically update the deployed Site.
+The public site is available on [GitHub Pages](https://jony09867.github.io/ecotrack-website/). The workflow in `.github/workflows/deploy-pages.yml` publishes the `dist/` directory after changes to its files on `main`.
+
+A separate private version is hosted with [ChatGPT Sites](https://ecotrack-pilot-2026.centrebek2004.chatgpt.site). The `.openai/hosting.json` file records its Sites project ID and static directory. GitHub pushes do not automatically update that private Site.

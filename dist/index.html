@@ -1,61 +1,721 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#092d25">
-  <meta name="description" content="EcoTrack makes waste collection more predictable with live vehicle tracking, arrival alerts, and a clear path to resolve missed pickups.">
+  <meta name="theme-color" content="#030404">
+  <meta name="description" content="EcoTrack concept demo — simulated waste truck routes, arrival alerts, and missed-pickup recovery.">
   <title>EcoTrack — Cleaner streets. Smarter cities.</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body>
-  <header class="site-header" id="top">
-    <div class="shell header-inner">
-      <a class="brand" href="#top" aria-label="EcoTrack home"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 24c8-1 15-8 20-18-1 12-7 20-17 20-2 0-3-1-3-2Z" fill="currentColor"/><path d="M6 25c4-6 9-10 16-14" fill="none" stroke="#092d25" stroke-width="2" stroke-linecap="round"/></svg></span><span>eco<span class="brand-light">track</span></span></a>
-      <nav class="desktop-nav" aria-label="Main navigation"><a href="#why">The problem</a><a href="#solution">How it works</a><a href="#demo">Live demo</a><a href="#pilot">Pilot plan</a></nav>
-      <a class="header-cta" href="#demo">Explore the demo</a>
-      <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav"><span></span><span></span><span></span></button>
+  <!-- Relay-style lime ring preloader -->
+  <div class="entry-preloader" id="entryPreloader" aria-hidden="true">
+    <div class="entry-ring-wrap">
+      <svg class="entry-ring-svg" viewBox="0 0 92 92">
+        <circle class="entry-ring-track" cx="46" cy="46" r="40"></circle>
+        <circle class="entry-ring-arc" id="entryRingArc" cx="46" cy="46" r="40"></circle>
+      </svg>
+      <span class="entry-ring-count" id="entryRingCount">0%</span>
     </div>
-    <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation"><a href="#why">The problem</a><a href="#solution">How it works</a><a href="#demo">Live demo</a><a href="#pilot">Pilot plan</a></nav>
-  </header>
+  </div>
 
-  <main>
-    <section class="hero">
-      <div class="hero-glow"></div>
-      <div class="shell hero-grid">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="eyebrow-dot"></span> WASTE COLLECTION, REIMAGINED</div>
-          <h1>Cleaner streets.<br><em>Smarter cities.</em></h1>
-          <p class="hero-lead">Know when the waste truck is coming. Get an alert before it arrives. Make missed pickups visible and solvable.</p>
-          <div class="hero-actions"><a class="button button-lime" href="#demo">Try the interactive demo <span class="button-symbol">↗</span></a><a class="text-link" href="#solution">See how it works <span>↓</span></a></div>
-          <div class="hero-trust"><span class="trust-line"></span><span>Built for residents and sanitation teams in Uzbekistan</span></div>
-        </div>
-        <div class="hero-visual" aria-label="Illustration of an EcoTrack waste collection route">
-          <div class="visual-topline"><span><span class="pulse"></span> ROUTE ACTIVE</span><span>TASHKENT · CONCEPT VIEW</span></div>
-          <div class="city-grid"><div class="street street-one"></div><div class="street street-two"></div><div class="street street-three"></div><div class="street street-four"></div><div class="street street-five"></div><div class="street street-six"></div><div class="park park-one"></div><div class="park park-two"></div><div class="block block-one"></div><div class="block block-two"></div><div class="block block-three"></div><div class="block block-four"></div><div class="block block-five"></div><div class="block block-six"></div><svg class="route-svg" viewBox="0 0 640 520" preserveAspectRatio="none" aria-hidden="true"><path d="M90 407 H237 V280 H390 V190 H543" fill="none" stroke="#bbf26c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 15"/><path d="M90 407 H237 V280 H390 V190 H543" fill="none" stroke="#b8ef72" stroke-width="2" opacity=".35"/></svg><div class="map-pin pin-home"><span>⌂</span></div><div class="map-pin pin-truck"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M2 8h18v13H2zm18 5h5l5 5v3H20z"/><circle cx="8" cy="23" r="3" fill="#113c30"/><circle cx="25" cy="23" r="3" fill="#113c30"/></svg></div></div>
-          <div class="arrival-card"><div class="arrival-icon">✳</div><div><span>YOUR NEXT PICKUP</span><strong>Arriving soon</strong><small>Route preview · illustrative data</small></div><div class="arrival-time">5<span>min</span></div></div>
-          <div class="visual-footnote">A clear view from the curb to the control room.</div>
+  <!-- Continuous luminous lime light stream -->
+  <canvas class="light-stream-canvas" id="lightStreamCanvas" aria-hidden="true"></canvas>
+
+  <div class="site-content">
+    <header class="site-header" id="top">
+      <div class="shell header-inner">
+        <a class="brand" href="#top" aria-label="EcoTrack home">
+          <span class="brand-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 17c7-1 12-6 15-14-1 9-6 15-13 15-1.5 0-2-.5-2-1Z"/>
+              <path d="M6 18c3-4 7-7 12-10"/>
+            </svg>
+          </span>
+          <span>eco<span class="brand-dim">track</span></span>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Main navigation">
+          <a href="#problem" data-i18n="nav0">Problem</a>
+          <a href="#workflow" data-i18n="nav1">Workflow</a>
+          <a href="#demo" data-i18n="nav2">Live demo</a>
+          <a href="portal.html" data-i18n="navPortal">Citizen Portal</a>
+          <a href="#telemetry" data-i18n="nav3">Telemetry</a>
+          <a href="#pilot" data-i18n="nav4">Pilot</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="nav-portal-btn" id="navPortalBtn" href="portal.html">
+            <span>Log in · Portal</span>
+          </a>
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="uz">UZ</button>
+          </div>
+          <a class="glow-btn glow-btn--sm" href="#demo" data-autoplay="true">
+            <span class="glow-btn__aura" aria-hidden="true"></span>
+            <span class="glow-btn__rim">
+              <span class="glow-btn__inner">
+                <span class="glow-btn__spot" aria-hidden="true"></span>
+                <span data-i18n="navCta">Try live demo</span>
+                <span class="glow-btn__arrow" aria-hidden="true">→</span>
+              </span>
+            </span>
+          </a>
+          <button class="menu-button" id="menuButton" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
+            <span></span><span></span><span></span>
+          </button>
         </div>
       </div>
-      <div class="hero-bottom shell"><span>Scroll to discover</span><span class="scroll-rule"></span><span>01 / 04</span></div>
-    </section>
 
-    <section class="problem section-pad" id="why"><div class="shell"><div class="section-intro"><span class="kicker">THE EVERYDAY PROBLEM</span><h2>A simple service.<br><span>A frustrating uncertainty.</span></h2><p>When collection information is missing, residents wait and operators react too late. EcoTrack connects both sides around the same route.</p></div><div class="problem-grid"><article class="problem-card"><div class="problem-icon">◷</div><h3>Uncertain arrival</h3><p>Residents often do not know when the truck will reach their street.</p></article><article class="problem-card"><div class="problem-icon">⌁</div><h3>Missed collections</h3><p>Delays and skipped streets are hard to identify and resolve quickly.</p></article><article class="problem-card"><div class="problem-icon">◎</div><h3>Limited feedback</h3><p>Operators need a clearer signal when a pickup has not happened.</p></article></div></div></section>
+      <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation">
+        <a href="#problem" data-i18n="nav0">Problem</a>
+        <a href="#workflow" data-i18n="nav1">Workflow</a>
+        <a href="#demo" data-i18n="nav2">Live demo</a>
+        <a href="portal.html" data-i18n="navPortal">Citizen Portal</a>
+        <a href="#telemetry" data-i18n="nav3">Telemetry</a>
+        <a href="#pilot" data-i18n="nav4">Pilot</a>
+      </nav>
+    </header>
 
-    <section class="solution section-pad" id="solution"><div class="shell"><div class="solution-heading"><div><span class="kicker kicker-dark">ONE CONNECTED SYSTEM</span><h2>From location<br>to action.</h2></div><p>EcoTrack turns a vehicle's position into useful information for everyone involved in collection.</p></div><div class="flow"><article class="flow-step"><div class="flow-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 14h23v18H8zM31 21h5l5 6v5H31" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="34" r="3" fill="currentColor"/><circle cx="35" cy="34" r="3" fill="currentColor"/></svg></div><span class="step-label">VEHICLE</span><h3>Live location</h3><p>Use the driver's phone or compatible existing GPS to locate the active service vehicle.</p></article><span class="flow-connector" aria-hidden="true"></span><article class="flow-step"><div class="flow-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7a17 17 0 1 0 0 34 17 17 0 0 0 0-34Zm0 8v10l7 5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div><span class="step-label">INTELLIGENCE</span><h3>Useful arrival window</h3><p>Turn route progress into an estimated arrival time for the next streets.</p></article><span class="flow-connector" aria-hidden="true"></span><article class="flow-step"><div class="flow-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 35V21a11 11 0 0 1 22 0v14l4 4H9l4-4ZM20 42h8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg></div><span class="step-label">PEOPLE</span><h3>Alerts and resolution</h3><p>Notify residents early and give operators a clear path to follow up on missed pickups.</p></article></div></div></section>
+    <main>
+      <!-- HERO -->
+      <section class="hero">
+        <div class="shell hero-grid">
+          <div>
+            <div class="eyebrow-pill">
+              <span class="dot"></span>
+              <span data-i18n="eyebrow">pilot ready · tashkent · no hardware swap</span>
+            </div>
 
-    <section class="demo section-pad" id="demo"><div class="shell"><div class="demo-heading"><div><span class="kicker">EXPLORE ECOTRACK</span><h2>See the loop in action.</h2></div><p>This interactive concept shows the intended resident and operator experience. Route, timing, and reports below are simulated.</p></div><div class="demo-app"><div class="demo-toolbar"><div class="demo-logo"><span class="mini-mark">✳</span> EcoTrack <span class="demo-label">INTERACTIVE CONCEPT</span></div><div class="demo-tabs" role="tablist" aria-label="Demo view"><button id="residentTab" class="demo-tab active" role="tab" aria-selected="true" aria-controls="residentPanel">Resident view</button><button id="operatorTab" class="demo-tab" role="tab" aria-selected="false" aria-controls="operatorPanel">Operator view</button></div></div><div class="demo-panels"><div class="demo-map"><div class="map-watermark">ECOTRACK <span>DEMO MAP</span></div><svg viewBox="0 0 760 580" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="760" height="580" fill="#dce7dc"/><path d="M0 90h760M0 210h760M0 330h760M0 450h760M110 0v580M270 0v580M430 0v580M600 0v580" stroke="#f7f9ee" stroke-width="36"/><path d="M0 90h760M0 210h760M0 330h760M0 450h760M110 0v580M270 0v580M430 0v580M600 0v580" stroke="#cbd8c9" stroke-width="1"/><rect x="130" y="112" width="112" height="68" rx="6" fill="#c1d6bd"/><rect x="455" y="352" width="115" height="70" rx="6" fill="#b8d3b9"/><rect x="627" y="235" width="95" height="65" rx="6" fill="#c3d6bd"/><path id="demoRoute" d="M110 450H270V330H430V210H600V90" fill="none" stroke="#36764d" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity=".15"/><path d="M110 450H270V330H430V210H600V90" fill="none" stroke="#2a9b65" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 12"/></svg><div class="demo-marker home-marker"><span>⌂</span><small>Your street</small></div><div class="demo-marker vehicle-marker" id="vehicleMarker"><span>▣</span><small>Vehicle 01</small></div><div class="map-legend"><span><i class="legend-route"></i> Active route</span><span><i class="legend-home"></i> Your street</span></div></div><div class="demo-sidebar"><div class="panel" id="residentPanel" role="tabpanel" aria-labelledby="residentTab"><span class="panel-overline">YOUR STREET · DEMO</span><h3>Pickup is on its way.</h3><p>Follow the vehicle, see its estimated arrival, and stay ready without waiting outside.</p><div class="eta-box"><span>ESTIMATED ARRIVAL</span><strong id="etaValue">8 min</strong><small id="etaDetail">Vehicle is following the planned route</small></div><div class="route-progress"><div class="progress-label"><span>Route progress</span><strong id="progressValue">20%</strong></div><div class="progress-track"><div id="progressBar"></div></div></div><div class="demo-buttons"><button class="button button-green" id="advanceButton">Move vehicle forward</button><button class="button button-outline" id="reportButton">Report a missed pickup</button></div><div id="residentMessage" class="inline-message" role="status" aria-live="polite"></div></div><div class="panel hidden" id="operatorPanel" role="tabpanel" aria-labelledby="operatorTab"><span class="panel-overline">OPERATIONS · DEMO</span><h3>One route. Clear priorities.</h3><p>Monitor progress and follow reported issues through to resolution.</p><div class="operator-stat"><div><span>ACTIVE ROUTE</span><strong>Neighborhood A</strong></div><span class="active-pill">In progress</span></div><div class="operator-stat"><div><span>STREETS COMPLETED</span><strong id="streetsValue">1 of 5</strong></div><span class="stat-symbol">◉</span></div><div class="report-card" id="reportCard"><div class="report-card-top"><span>RESIDENT REPORT</span><span class="report-status" id="reportStatus">No open reports</span></div><strong id="reportTitle">Everything on track</strong><p id="reportDescription">A missed pickup report from the resident view will appear here.</p></div><button class="button button-green resolve-button" id="resolveButton" disabled>Mark follow-up resolved</button><div id="operatorMessage" class="inline-message" role="status" aria-live="polite"></div></div></div></div><div class="demo-disclaimer">Concept simulation only. No live GPS, resident data, or operator system is connected.</div></div></div></section>
+            <h1 class="hero-title" id="heroBlurTitle" data-trigger="load">Cleaner streets. Smarter cities.</h1>
 
-    <section class="pilot section-pad" id="pilot"><div class="shell pilot-grid"><div><span class="kicker kicker-dark">START SMALL. LEARN FAST.</span><h2>Prove the loop<br>in one neighborhood.</h2><p>Our proposed pilot brings one sanitation operator and one neighborhood together to test a complete collection journey before scaling.</p><a class="button button-dark" href="mailto:umidjonegamqulov10@gmail.com?subject=EcoTrack%20pilot%20conversation">Discuss a pilot <span class="button-symbol">↗</span></a></div><div class="pilot-steps"><div class="pilot-item"><span>01</span><div><h3>Run a focused demo</h3><p>Test one driver, a simulated route, geofenced alerts, and resident reporting.</p></div></div><div class="pilot-item"><span>02</span><div><h3>Partner locally</h3><p>Work with one sanitation operator in one neighborhood to validate the workflow.</p></div></div><div class="pilot-item"><span>03</span><div><h3>Measure what matters</h3><p>Compare pickup reliability and resident satisfaction before and during the pilot.</p></div></div></div></div></section>
+            <p class="hero-sub" data-i18n="heroSub">
+              Explore a simulated waste truck route, arrival alerts, and missed-pickup recovery — a concept for neighborhoods and sanitation fleets in Uzbekistan.
+            </p>
 
-    <section class="principles section-pad"><div class="shell"><div class="principles-head"><span class="kicker">BUILT TO EARN TRUST</span><h2>Practical by design.</h2></div><div class="principle-grid"><article><span class="principle-symbol">◈</span><h3>Fits existing operations</h3><p>Designed to work with a driver's phone or an operator's current GPS devices.</p></article><article><span class="principle-symbol">⌘</span><h3>Made for both sides</h3><p>Residents get timely information. Operators get reports they can act on.</p></article><article><span class="principle-symbol">◇</span><h3>Privacy first</h3><p>The concept publishes only active service vehicle location, with no personal data shown in this demo.</p></article></div></div></section>
+            <div class="hero-ctas">
+              <a class="glow-btn" href="#demo" data-autoplay="true">
+                <span class="glow-btn__aura" aria-hidden="true"></span>
+                <span class="glow-btn__rim">
+                  <span class="glow-btn__inner">
+                    <span class="glow-btn__spot" aria-hidden="true"></span>
+                    <span data-i18n="heroPrimary">Launch live demo</span>
+                    <span class="glow-btn__arrow" aria-hidden="true">→</span>
+                  </span>
+                </span>
+              </a>
+              <a class="btn-glass" href="#workflow">
+                <span>▶</span>
+                <span data-i18n="heroSecondary">How the loop works</span>
+              </a>
+            </div>
 
-    <section class="closing"><div class="shell closing-inner"><span class="kicker">LET'S BUILD CLEANER CITIES</span><h2>Don't wait for waste.<br><em>Track it. Solve it.</em></h2><p>EcoTrack is seeking pilot partners and feedback to bring more predictable waste collection to Uzbekistan.</p><a class="button button-lime" href="mailto:umidjonegamqulov10@gmail.com?subject=EcoTrack%20pilot%20conversation">Get in touch <span class="button-symbol">↗</span></a></div></section>
-  </main>
-  <footer><div class="shell footer-inner"><a class="brand" href="#top"><span class="brand-mark">✳</span><span>eco<span class="brand-light">track</span></span></a><span>Cleaner streets. Smarter cities.</span><span>© <span id="year"></span> EcoTrack · Group 25</span></div></footer>
-  <script src="script.js"></script>
+            <div class="hero-micro" data-i18n="heroMicro">
+              works with existing GPS / free resident app / privacy-first
+            </div>
+          </div>
+
+          <!-- 3D-Tilted Glassmorphic Workflow Window -->
+          <div class="hero-stage" id="heroStage">
+            <div class="tilted-window" id="tiltedWindow">
+              <div class="win-header">
+                <div class="win-dots"><span></span><span></span><span></span></div>
+                <span>ecotrack · chilonzor-sector-4</span>
+                <span class="win-badge">DEMO MODE</span>
+              </div>
+
+              <div class="workflow-canvas">
+                <svg class="workflow-svg" viewBox="0 0 460 235" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="wf-path-base" d="M 142 118 C 182 118, 182 54, 224 54"/>
+                  <path class="wf-path-glow" d="M 142 118 C 182 118, 182 54, 224 54"/>
+                  <path class="wf-path-base" d="M 142 118 C 182 118, 182 178, 224 178"/>
+                  <path class="wf-path-base" d="M 358 54 C 384 54, 384 114, 304 114"/>
+                </svg>
+
+                <div class="wf-node active" style="left:14px; top:86px;">
+                  <div class="wf-node-title"><i></i> Truck GPS Ping</div>
+                  <div class="wf-node-sub">phone / fleet gps</div>
+                </div>
+
+                <span class="wf-tag" style="left:162px; top:48px;">eta ≤ 5m</span>
+                <div class="wf-node active" style="left:224px; top:22px; min-width:198px;">
+                  <div class="wf-node-title"><i></i> Push Resident Alert</div>
+                  <div class="wf-node-sub">geofence · 4 min away</div>
+                </div>
+
+                <span class="wf-tag" style="left:164px; top:168px; color:#9ca3af;">missed</span>
+                <div class="wf-node" style="left:224px; top:146px; min-width:198px;">
+                  <div class="wf-node-title"><i style="background:#ff9f0a;"></i> Verify &amp; Recover</div>
+                  <div class="wf-node-sub">priority score · dispatch</div>
+                </div>
+              </div>
+
+              <div class="last-runs">
+                <div class="last-runs-head">
+                  <span>sample coordination events</span>
+                  <span>route loop</span>
+                </div>
+                <div id="heroRunsList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROBLEM (ReactBits SpotlightCard Bento) -->
+      <section class="section" id="problem">
+        <div class="shell">
+          <div class="section-header reveal-block">
+            <div>
+              <div class="section-kicker"><span class="dot"></span><span data-i18n="problemKicker">problem · daily trust gap</span></div>
+              <h2 class="section-title">
+                <span data-i18n="problemTitle">A simple service. A frustrating</span>
+                <span class="serif-italic" data-i18n="problemItalic">uncertainty.</span>
+              </h2>
+            </div>
+            <p class="section-desc" data-i18n="problemDesc">
+              When arrival times are invisible, residents wait outside and operators react days too late. EcoTrack connects both around one shared signal.
+            </p>
+          </div>
+
+          <div class="bento-3 reveal-block">
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.18" data-border-glow="0.75">
+              <div class="card-num">01 / ARRIVAL WINDOW</div>
+              <div class="card-icon">◷</div>
+              <h3>Unpredictable pickup times</h3>
+              <p>Residents do not know when the truck will reach their street—leaving bags outside early or missing collection completely.</p>
+              <div class="card-meta">impact · resident wait uncertainty</div>
+            </article>
+
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.18" data-border-glow="0.75">
+              <div class="card-num">02 / MISSED STREETS</div>
+              <div class="card-icon">⌁</div>
+              <h3>Skipped streets go unnoticed</h3>
+              <p>Delays, narrow alleys, or route changes leave entire blocks uncollected without an immediate, verifiable record.</p>
+              <div class="card-meta">impact · uncollected street backlog</div>
+            </article>
+
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.18" data-border-glow="0.75">
+              <div class="card-num">03 / FEEDBACK LOOP</div>
+              <div class="card-icon">◎</div>
+              <h3>Blind operator control</h3>
+              <p>Sanitation teams lack structured signals distinguishing genuine missed pickups from scheduled route shifts.</p>
+              <div class="card-meta">impact · slow manual dispatch</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- WORKFLOW (4 Coordinated Actions) -->
+      <section class="section" id="workflow">
+        <div class="shell">
+          <div class="section-header reveal-block">
+            <div>
+              <div class="section-kicker"><span class="dot"></span><span data-i18n="flowKicker">workflow · four actions</span></div>
+              <h2 class="section-title">
+                <span data-i18n="flowTitle">EcoTrack closes the</span>
+                <span class="serif-italic" data-i18n="flowItalic">loop.</span>
+              </h2>
+            </div>
+            <p class="section-desc" data-i18n="flowDesc">
+              No rip-and-replace hardware. Connect existing fleet GPS or a driver smartphone to prioritize streets, alert residents, and verify recovery.
+            </p>
+          </div>
+
+          <div class="bento-4 reveal-block">
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.15" data-border-glow="0.65">
+              <div class="card-num">STEP 01</div>
+              <h3>Existing GPS or Phone</h3>
+              <p>Ingests coordinates from current fleet trackers or the driver’s Flutter app with offline buffering during signal drops.</p>
+              <div class="card-meta">no rip-and-replace</div>
+            </article>
+
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.15" data-border-glow="0.65">
+              <div class="card-num">STEP 02</div>
+              <h3>Street Priority Engine</h3>
+              <p>Scores streets using two live criteria: resident complaint density and elapsed time since the last verified collection.</p>
+              <div class="card-meta">2-factor urgency index</div>
+            </article>
+
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.15" data-border-glow="0.65">
+              <div class="card-num">STEP 03</div>
+              <h3>Proactive 5-Min Alert</h3>
+              <p>Triggers automatic geofence push notifications as the active truck approaches a resident’s street—zero schedule guessing.</p>
+              <div class="card-meta">geofence push trigger</div>
+            </article>
+
+            <article class="spotlight-card" data-spotlight-color="#c4f536" data-intensity="0.15" data-border-glow="0.65">
+              <div class="card-num">STEP 04</div>
+              <h3>Verified Recovery</h3>
+              <p>Verifies genuine misses vs. reschedules, dispatches a recovery task, and tracks completion until trash is cleared.</p>
+              <div class="card-meta">closed-loop resolution</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE SIMULATION STUDIO -->
+      <section class="section" id="demo">
+        <div class="shell">
+          <div class="section-header reveal-block">
+            <div>
+              <div class="section-kicker"><span class="dot"></span><span data-i18n="demoKicker">live studio · interactive mvp</span></div>
+              <h2 class="section-title">
+                <span data-i18n="demoTitle">See the coordination</span>
+                <span class="serif-italic" data-i18n="demoItalic">live.</span>
+              </h2>
+            </div>
+            <p class="section-desc" data-i18n="demoDesc">
+              Switch between Resident, Operator, and Driver views. Auto-play the truck along Chilonzor-4, trigger the 5-minute geofence alert, and resolve a missed pickup.
+            </p>
+          </div>
+
+          <div class="studio-shell reveal-block">
+            <div class="studio-bar">
+              <div class="studio-title">
+                <span class="status-dot"></span>
+                <span>EcoTrack Coordination OS</span>
+                <span class="studio-pill">SIMULATED MVP</span>
+              </div>
+              <div class="bouncing-tabs-host" id="bouncingTabsHost" role="tablist" aria-label="Simulation role view"></div>
+            </div>
+
+            <div class="studio-body">
+              <!-- Realistic Tashkent Dark Navigation Map (Yandex Go-style) -->
+              <div class="map-pane">
+                <div class="map-hud-top">
+                  <div class="map-chip">
+                    <span class="status-dot"></span>
+                    <span id="mapVehicleBadge"><strong>Truck #04</strong> · Bunyodkor Ave · 28 km/h</span>
+                  </div>
+                  <div class="map-controls">
+                    <button type="button" class="ctrl-btn active" id="playToggleBtn">Pause</button>
+                    <button type="button" class="ctrl-btn" id="speedBtn">1x</button>
+                    <button type="button" class="ctrl-btn" id="stepBtn">Step →</button>
+                  </div>
+                </div>
+
+                <div id="leafletMap" class="leaflet-map-host" aria-label="Live Tashkent Chilonzor waste truck GPS map"></div>
+
+                <div class="map-zoom-stack" aria-label="Map zoom and recenter controls">
+                  <button type="button" class="zoom-btn" id="mapZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+                  <button type="button" class="zoom-btn" id="mapZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+                  <button type="button" class="zoom-btn" id="mapRecenter" title="Follow Truck #04" aria-label="Follow Truck #04">◎</button>
+                </div>
+
+                <div class="map-hud-bottom">
+                  <div class="map-chip">
+                    <span id="mapCoordChip">41.2869°N, 69.2162°E</span>
+                    <span style="opacity:0.4;">·</span>
+                    <strong>Vehicle GPS only</strong>
+                  </div>
+                  <div class="push-toast" id="pushToast" role="status" aria-live="polite">
+                    <span class="status-dot"></span>
+                    <span id="pushToastText">EcoTrack Alert: Truck #04 is 4 min away from Chilonzor-4.</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Dynamic Role Workspace -->
+              <div class="workspace-pane">
+                <!-- TAB 0: RESIDENT VIEW -->
+                <div class="role-panel" id="panelResident">
+                  <div class="panel-eyebrow">RESIDENT APP · FREE</div>
+                  <h3>Pickup is approaching.</h3>
+                  <p>Track the active truck live, receive an automatic 5-minute geofence alert, and report missed pickups in seconds.</p>
+
+                  <div class="eta-card">
+                    <div class="eta-card-meta">
+                      <span>ESTIMATED ARRIVAL</span>
+                      <strong id="resEtaVal">7 min</strong>
+                      <small id="resEtaSub">En route along Lutfiy St</small>
+                    </div>
+                    <div class="sync-ring" aria-label="Route completion">
+                      <svg viewBox="0 0 62 62">
+                        <circle class="sync-ring-bg" cx="31" cy="31" r="26"></circle>
+                        <circle class="sync-ring-fg" id="syncRingArc" cx="31" cy="31" r="26"></circle>
+                      </svg>
+                      <span id="syncRingPct">14%</span>
+                    </div>
+                  </div>
+
+                  <div class="stat-row">
+                    <div class="mini-stat">
+                      <span>GEOFENCE ALERT</span>
+                      <strong id="resAlertState">Armed (5 min)</strong>
+                    </div>
+                    <div class="mini-stat">
+                      <span>LAST COLLECTION</span>
+                      <strong>2 days ago</strong>
+                    </div>
+                  </div>
+
+                  <div class="report-box" id="resStatusBox">
+                    <div class="report-top">
+                      <span>YOUR STREET STATUS</span>
+                      <span id="resReportBadge">On schedule</span>
+                    </div>
+                    <strong id="resReportTitle">No missed pickups reported</strong>
+                    <p id="resReportDesc">Hold the button below to simulate a location-linked missed pickup report to the operator.</p>
+                  </div>
+
+                  <div class="action-stack">
+                    <button type="button" class="btn-outline-dark hold-btn" id="holdReportBtn">
+                      <span class="hold-fill" id="holdFill"></span>
+                      <span style="position:relative;" id="holdBtnLabel">Hold (or click) to Report Missed Pickup</span>
+                    </button>
+                    <div class="inline-note" id="resInlineNote"></div>
+                  </div>
+                </div>
+
+                <!-- TAB 1: OPERATOR CONTROL -->
+                <div class="role-panel hidden" id="panelOperator">
+                  <div class="panel-eyebrow">OPERATOR CONTROL ROOM · B2B/B2G</div>
+                  <h3>Verify misses &amp; prioritize.</h3>
+                  <p>Streets are ranked automatically by complaint count and days since last collection. Verify reports before dispatching recovery.</p>
+
+                  <div class="stat-row">
+                    <div class="mini-stat">
+                      <span>ACTIVE FLEET</span>
+                      <strong>Truck #04 · Route A</strong>
+                    </div>
+                    <div class="mini-stat">
+                      <span>STOPS CLEARED</span>
+                      <strong id="opStopsCleared">1 / 6 stops</strong>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div class="panel-eyebrow" style="margin-bottom:8px;">STREET PRIORITY QUEUE</div>
+                    <div class="priority-list" id="priorityList"></div>
+                  </div>
+
+                  <div class="report-box" id="opReportBox">
+                    <div class="report-top">
+                      <span>INCOMING REPORT</span>
+                      <span id="opReportBadge">None open</span>
+                    </div>
+                    <strong id="opReportTitle">All streets verified</strong>
+                    <p id="opReportDesc">Submit a missed pickup from the Resident view to test verification and recovery dispatch.</p>
+                  </div>
+
+                  <div class="action-stack">
+                    <button type="button" class="btn-outline-dark" id="verifyMissBtn" disabled>1. Verify Genuine Miss</button>
+                    <button type="button" class="btn-lime-solid" id="resolveMissBtn" disabled>2. Dispatch &amp; Mark Resolved</button>
+                    <div class="inline-note" id="opInlineNote"></div>
+                  </div>
+                </div>
+
+                <!-- TAB 2: DRIVER GPS -->
+                <div class="role-panel hidden" id="panelDriver">
+                  <div class="panel-eyebrow">DRIVER FLUTTER HUD · ZERO-HARDWARE</div>
+                  <h3>Hands-free route broadcast.</h3>
+                  <p>Runs on a standard smartphone or connects to existing fleet GPS. Buffers coordinates locally during dead zones.</p>
+
+                  <div class="stat-row">
+                    <div class="mini-stat">
+                      <span>NEXT STREET</span>
+                      <strong id="drvNextStop">Lutfiy St → Chilonzor-4</strong>
+                    </div>
+                    <div class="mini-stat">
+                      <span>SIGNAL BUFFER</span>
+                      <strong id="drvBufferStat">0 queued</strong>
+                    </div>
+                  </div>
+
+                  <div class="report-box" id="drvSyncBox">
+                    <div class="report-top">
+                      <span>CONNECTIVITY MODE</span>
+                      <span id="drvNetBadge" style="color:var(--lime);">Online · Firebase</span>
+                    </div>
+                    <strong id="drvSyncTitle">Live encrypted coordinates streaming</strong>
+                    <p id="drvSyncDesc">Every 3s GPS ping updates route ETA without sharing driver or resident personal data.</p>
+                  </div>
+
+                  <div class="action-stack">
+                    <button type="button" class="btn-outline-dark" id="toggleOfflineBtn">Simulate Signal Drop (Offline Fallback)</button>
+                    <div class="inline-note" id="drvInlineNote"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPI & LIVE TELEMETRY -->
+      <section class="section" id="telemetry">
+        <div class="shell">
+          <div class="section-header reveal-block">
+            <div>
+              <div class="section-kicker"><span class="dot"></span><span data-i18n="kpiKicker">telemetry · measurable impact</span></div>
+              <h2 class="section-title">
+                <span data-i18n="kpiTitle">Measure what</span>
+                <span class="serif-italic" data-i18n="kpiItalic">matters.</span>
+              </h2>
+            </div>
+            <p class="section-desc" data-i18n="kpiDesc">
+              Illustrative pilot goals. No operational results have been measured yet.
+            </p>
+          </div>
+
+          <!-- 3-Column Relay KPI Strip -->
+          <div class="kpi-grid reveal-block" style="margin-bottom:24px;">
+            <article class="kpi-card">
+              <div class="kpi-label">ON-TIME PICKUP</div>
+              <div class="kpi-val tabular"><span style="font-size:clamp(25px,3vw,38px)">To measure</span></div>
+              <div class="kpi-sub">Scheduled arrivals within the predicted resident window.</div>
+              <div class="kpi-viz">
+                <svg viewBox="0 0 260 54" width="100%" height="54" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="kpiSpark" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#c4f536" stop-opacity="0.32"/>
+                      <stop offset="100%" stop-color="#c4f536" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M0 44 C40 40, 68 35, 105 29 C140 24, 175 18, 210 12 C232 9, 248 6, 260 5 L260 54 L0 54 Z" fill="url(#kpiSpark)"/>
+                  <path d="M0 44 C40 40, 68 35, 105 29 C140 24, 175 18, 210 12 C232 9, 248 6, 260 5" fill="none" stroke="#c4f536" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label">GEOFENCE ALERT LEAD TIME</div>
+              <div class="kpi-val tabular"><span data-countup data-to="5.0" data-decimals="1" data-suffix=" min">5.0 min</span></div>
+              <div class="kpi-sub">Advance resident warning before the truck enters their street.</div>
+              <div class="kpi-viz">
+                <div class="seg-bars" id="segBars" aria-hidden="true"></div>
+              </div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-label">MISSED-STOP RESOLUTION</div>
+              <div class="kpi-val tabular"><span style="font-size:clamp(25px,3vw,38px)">To measure</span></div>
+              <div class="kpi-sub">Faster verification and follow-up dispatch vs. manual hotlines.</div>
+              <div class="kpi-viz">
+                <div class="progress-track-lime"><div class="progress-fill-lime"></div></div>
+                <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-dim);margin-top:8px;">
+                  <span>baseline: pending pilot</span>
+                  <span style="color:var(--lime);">target: same shift</span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Nexus UI StatusCards -->
+          <div class="reveal-block" id="statusCardsMount"></div>
+        </div>
+      </section>
+
+      <!-- PILOT METER & BUSINESS MODEL -->
+      <section class="section" id="pilot">
+        <div class="shell">
+          <div class="section-header reveal-block">
+            <div>
+              <div class="section-kicker"><span class="dot"></span><span data-i18n="pilotKicker">pilot &amp; pricing · b2b / b2g</span></div>
+              <h2 class="section-title">
+                <span data-i18n="pilotTitle">Prove it in one</span>
+                <span class="serif-italic" data-i18n="pilotItalic">neighborhood.</span>
+              </h2>
+            </div>
+            <p class="section-desc" data-i18n="pilotDesc">
+              Free for residents to accelerate adoption. Sustainable B2B and B2G subscriptions for sanitation operators and municipal fleets.
+            </p>
+          </div>
+
+          <!-- Relay Draggable Meter -->
+          <div class="meter-card reveal-block">
+            <div class="range-wrap">
+              <div>
+                <div class="range-label">
+                  <span>Active waste trucks</span>
+                  <span class="mono" id="trucksVal">8 trucks</span>
+                </div>
+                <input class="lime-range" id="trucksSlider" type="range" min="1" max="50" value="8">
+              </div>
+              <div>
+                <div class="range-label">
+                  <span>Neighborhoods covered</span>
+                  <span class="mono" id="mahallasVal">12 mahallas</span>
+                </div>
+                <input class="lime-range" id="mahallasSlider" type="range" min="1" max="40" value="12">
+              </div>
+            </div>
+            <div class="meter-output">
+              <div class="meter-stat">
+                <span>RESIDENTS SERVED · PILOT</span>
+                <strong class="tabular" id="meterResidents">To measure</strong>
+              </div>
+              <div class="meter-stat">
+                <span>MISSED STOPS CUT · PILOT</span>
+                <strong class="tabular" id="meterReduction">To measure</strong>
+              </div>
+              <div class="meter-stat">
+                <span>RECOMMENDED TIER</span>
+                <strong id="meterTier" style="font-size:17px;">District B2B</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="pricing-grid reveal-block">
+            <article class="price-card">
+              <div class="price-tier">01 · Neighborhood Pilot</div>
+              <div class="price-amount">Free <small>/ 30 days</small></div>
+              <p style="margin:0;font-size:13.5px;color:var(--text-muted);line-height:1.6;">
+                Validate the full curb-to-control-room loop in one mahalla with zero upfront cost.
+              </p>
+              <ul class="price-list">
+                <li>1 waste collection truck + route</li>
+                <li>Free iOS &amp; Android resident app</li>
+                <li>Before/after reliability benchmark</li>
+              </ul>
+            </article>
+
+            <article class="price-card featured">
+              <span class="picked-badge">most picked</span>
+              <div class="price-tier">02 · District Operator (B2B)</div>
+              <div class="price-amount">Fleet SaaS <small>/ per truck</small></div>
+              <p style="margin:0;font-size:13.5px;color:var(--text-muted);line-height:1.6;">
+                Built for private sanitation contractors managing multiple routes and recovery teams.
+              </p>
+              <ul class="price-list">
+                <li>Integrates existing GPS trackers</li>
+                <li>Automated street priority scoring</li>
+                <li>Operator recovery &amp; resolution SLA</li>
+              </ul>
+            </article>
+
+            <article class="price-card">
+              <div class="price-tier">03 · Municipal Gov (B2G)</div>
+              <div class="price-amount">City-wide <small>/ custom</small></div>
+              <p style="margin:0;font-size:13.5px;color:var(--text-muted);line-height:1.6;">
+                Multi-operator oversight across districts with live citizen satisfaction analytics.
+              </p>
+              <ul class="price-list">
+                <li>Cross-district control dashboard</li>
+                <li>Open mapping &amp; telemetry API</li>
+                <li>Dedicated rollout &amp; training</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ASYMMETRIC BENTO CTA -->
+      <section class="section" style="padding-top:32px;">
+        <div class="shell">
+          <div class="bento-cta reveal-block">
+            <div class="bento-team">
+              <div>
+                <div class="brand" style="margin-bottom:14px;">
+                  <span class="brand-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 17c7-1 12-6 15-14-1 9-6 15-13 15-1.5 0-2-.5-2-1Z"/>
+                    </svg>
+                  </span>
+                  <span>ecotrack</span>
+                </div>
+                <p>
+                  Built by <strong>Group 25</strong> to bring transparent, predictable, privacy-first waste coordination to Uzbekistan's cities.
+                </p>
+              </div>
+              <div class="team-chips">
+                <span class="team-chip">Voxobov Abduaziz</span>
+                <span class="team-chip">Amatjonov Jonibek</span>
+                <span class="team-chip">Umidjon Egamqulov</span>
+                <span class="team-chip">Usmonov Muhammadrizo</span>
+              </div>
+            </div>
+
+            <div class="bento-lime">
+              <div>
+                <h2>
+                  <span data-i18n="ctaTitle">Stop waiting at the curb.</span><br>
+                  <span class="serif-italic" data-i18n="ctaItalic">Track it.</span>
+                </h2>
+                <p style="margin-top:14px;" data-i18n="ctaSub">
+                  Partner with EcoTrack Group 25 to launch a 30-day neighborhood pilot in Uzbekistan — zero hardware replacement required.
+                </p>
+              </div>
+
+              <div>
+                <form class="pilot-form" id="pilotForm">
+                  <input type="email" id="pilotEmail" required placeholder="operator@company.uz or your email">
+                  <button type="submit" data-i18n="ctaBtn">Request pilot</button>
+                </form>
+                <div class="mono" id="pilotFormNote" style="margin-top:10px;font-size:11.5px;color:#090c06;min-height:18px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PRE-FOOTER STATUS TICKER -->
+    <div class="ticker-bar" aria-hidden="true">
+      <div class="ticker-track">
+        <span>• all telemetry normal • flutter cross-platform • firebase real-time sync • open mapping routing • vehicle location only • zero personal data shared • tashkent pilot ready</span>
+        <span>• all telemetry normal • flutter cross-platform • firebase real-time sync • open mapping routing • vehicle location only • zero personal data shared • tashkent pilot ready</span>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-grid">
+          <div class="footer-col">
+            <div class="brand" style="margin-bottom:12px;">
+              <span class="brand-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 17c7-1 12-6 15-14-1 9-6 15-13 15-1.5 0-2-.5-2-1Z"/>
+                </svg>
+              </span>
+              <span>eco<span class="brand-dim">track</span></span>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--text-dim);line-height:1.6;">
+              Cleaner streets. Smarter cities. Privacy-first waste coordination for Uzbekistan.
+            </p>
+          </div>
+          <div class="footer-col">
+            <h5>Platform</h5>
+            <ul>
+              <li><a href="#problem">The problem</a></li>
+              <li><a href="#workflow">Closed-loop flow</a></li>
+              <li><a href="#demo">Live demo studio</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h5>Architecture</h5>
+            <ul>
+              <li><a href="#telemetry">Telemetry &amp; KPIs</a></li>
+              <li><a href="#pilot">Pilot calculator</a></li>
+              <li><a href="#pilot">B2B / B2G plans</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h5>Contact</h5>
+            <ul>
+              <li><a href="mailto:umidjonegamqulov10@gmail.com?subject=EcoTrack%20Pilot">umidjonegamqulov10@gmail.com</a></li>
+              <li><span>Tashkent, Uzbekistan</span></li>
+              <li><span>Group 25</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>© <span id="year"></span> EcoTrack · Group 25</span>
+          <span>Concept demo · Vehicle GPS only · Zero PII</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="script.js?v=8"></script>
 </body>
 </html>
